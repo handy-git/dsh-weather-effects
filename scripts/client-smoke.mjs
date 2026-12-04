@@ -16,12 +16,31 @@ function makeContext2d() {
 
 const ctx2d = makeContext2d();
 
+function pad2(value) {
+  return String(value).padStart(2, "0");
+}
+
+/** 取「今天还未过去」的整点，保证悬浮提示的下班一行稳定命中。 */
+function nextHourSlot() {
+  const now = new Date();
+  const next = new Date(now.getTime() + 60 * 60 * 1000);
+  next.setMinutes(0, 0, 0);
+  const sameDay = next.getDate() === now.getDate();
+  const hour = sameDay ? next.getHours() : 23;
+  const minute = sameDay ? 0 : 59;
+  const day = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+  const time = `${pad2(hour)}:${pad2(minute)}`;
+  return { time, stamp: `${day} ${time}` };
+}
+
+const offWorkSlot = nextHourSlot();
+
 let configStub = {
   version: 1, enabled: true, city: "", coords: { lat: 30.29, lon: 120.16, label: "杭州市", source: "city" },
   refreshMinutes: 60, layer: "wallpaper", opacity: 0.9, intensity: 1,
   manualEffect: "auto", weatherChannels: ["uapi", "openmeteo"],
   locateChannels: ["ipapi", "ipwho", "ipinfo"],
-  extraWind: false, lightning: true, nightDim: true
+  extraWind: false, lightning: true, nightDim: true, offWorkTime: offWorkSlot.time
 };
 
 function makeElement(tag) {
@@ -69,7 +88,8 @@ let weatherStub = {
   code: 61, isDay: true, temperature: 12.3, apparent: 10.1, humidity: 66,
   precipitation: 0.2, rain: 0.2, showers: 0, snow: 0, cloud: 88, pressure: 1012,
   windSpeed: 18.4, windGust: 32.5, windDirection: 210, visibility: 9000,
-  place: "杭州 · 浙江省 · 中国", lat: 30.29, lon: 120.16, source: "uapi"
+  place: "杭州 · 浙江省 · 中国", lat: 30.29, lon: 120.16, source: "uapi",
+  hourly: [{ time: offWorkSlot.stamp, temperature: 9.4, summary: "小雨", pop: 35 }]
 };
 const regionsStub = [
   {
@@ -349,12 +369,21 @@ const locatedTexts = findNodes(renderComponent("settings.section").tree,
   (node) => node.props && node.props.className === "dswf-place").map((node) => String(node.props.children));
 assert(locatedTexts.includes("浙江省 · 杭州市 · 西湖区"), "定位后位置卡更新为新地点");
 
+const offWorkSelects = findNodes(renderComponent("settings.section").tree,
+  (node) => node.type === "select" && node.props && node.props.value === offWorkSlot.time);
+assert(offWorkSelects.length === 1, "设置页提供下班时间下拉");
+const offWorkOptions = findNodes(offWorkSelects[0], (node) => node.type === "option")
+  .map((node) => String(node.props.children));
+assert(offWorkOptions.includes("18:00") && offWorkOptions.includes("21:00"), "下班时间候选为 16:00–21:00");
+
 const chip = renderComponent("conversation.session.header.actions");
 assert(chip.tree && chip.tree.type === "button", "顶栏为简洁按钮");
 assert(JSON.stringify(chip.tree).includes("当前位置："), "顶栏悬浮显示当前位置");
 assert(JSON.stringify(chip.tree).includes("体感 10°"), "悬浮显示体感");
 assert(JSON.stringify(chip.tree).includes("湿度 66%"), "悬浮显示湿度");
 assert(JSON.stringify(chip.tree).includes("风速 18 km/h"), "悬浮显示风速");
+assert(JSON.stringify(chip.tree).includes(`下班 ${offWorkSlot.time} · 小雨 9°`), "悬浮显示下班时刻天气");
+assert(JSON.stringify(chip.tree).includes("降水 35%"), "悬浮显示下班时刻降水概率");
 chip.element.props.toggle();
 assert(root.style.opacity === "0", "点击顶栏关闭特效");
 const offChip = renderComponent("conversation.session.header.actions");

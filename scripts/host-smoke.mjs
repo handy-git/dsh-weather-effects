@@ -29,7 +29,12 @@ const UAPI_PAYLOAD = {
   visibility: 6.9,
   pressure: 1016,
   precipitation: 0,
-  cloud: 58
+  cloud: 58,
+  hourly_forecast: [
+    { time: "2026-12-04 17:15:08", temperature: 21, weather: "晴", wind_speed: 14, humidity: 68, feels_like: 19, visibility: 13, pop: 0, uv_index: 0 },
+    { time: "2026-12-04 18:00:00", temperature: 19, weather: "大部晴朗", wind_speed: 14, humidity: 77, feels_like: 19, visibility: 13, pop: 2, uv_index: 0 },
+    { time: "2026-12-04 19:00:00", temperature: 18, weather: "晴", wind_speed: 12, humidity: 80, feels_like: 17, visibility: 12, pop: 0, uv_index: 0 }
+  ]
 };
 
 globalThis.fetch = async (url) => {
@@ -88,7 +93,13 @@ globalThis.fetch = async (url) => {
         snowfall: 0, weather_code: 61, cloud_cover: 88, pressure_msl: 1012,
         wind_speed_10m: 18.4, wind_direction_10m: 210, wind_gusts_10m: 32.5, visibility: 9000
       },
-      daily: { sunrise: ["2026-12-04T06:41"], sunset: ["2026-12-04T16:53"] }
+      daily: { sunrise: ["2026-12-04T06:41"], sunset: ["2026-12-04T16:53"] },
+      hourly: {
+        time: ["2026-12-04T17:00", "2026-12-04T18:00", "2026-12-04T19:00"],
+        temperature_2m: [12.4, 11.2, 10.1],
+        precipitation_probability: [0, 8, 12],
+        weather_code: [3, 61, 61]
+      }
     });
   }
   return { ok: false, status: 404, async json() { return {}; } };
@@ -141,6 +152,7 @@ await mkdir(process.env.DSH_HOME, { recursive: true });
 
 let res = await request("GET", "/plugins/weather-effects/config");
 assert(res.status === 200 && res.body.config.refreshMinutes === 60 && res.body.config.coords === null, "默认配置");
+assert(res.body.config.offWorkTime === "18:00", "下班时间默认 18:00");
 assert(
   JSON.stringify(res.body.config.weatherChannels) === JSON.stringify(["uapi", "openmeteo"])
   && JSON.stringify(res.body.config.locateChannels) === JSON.stringify(["ipapi", "ipwho", "ipinfo"]),
@@ -158,6 +170,9 @@ assert(first.windSpeed === 24.5, "风级换算为 km/h");
 assert(first.visibility === 6900, "能见度 km 换算为 m");
 assert(hits.ipapi === 0, "UAPI 命中时不需要 IP 定位");
 assert(hits.uapiCities[0] === null, "未选城市时不传 city，交给 UAPI 按 IP 定位到区");
+assert(Array.isArray(first.hourly) && first.hourly.length === 3, "UAPI 逐小时预报被解析");
+assert(first.hourly[1].time === "2026-12-04 18:00" && first.hourly[1].summary === "大部晴朗", "逐小时时间统一格式并带中文描述");
+assert(first.hourly[1].temperature === 19 && first.hourly[1].pop === 2, "逐小时温度与降水概率");
 
 res = await request("GET", "/plugins/weather-effects/current?force=1");
 assert(hits.uapi === 2 && res.body.weather.source === "uapi", "force 跳过缓存重新取数");
@@ -170,6 +185,7 @@ const second = res.body.weather;
 assert(second.source === "openmeteo" && second.code === 61, "关闭 UAPI 后走 Open-Meteo");
 assert(second.place === "上海" && hits.ipapi === 1, "IP 定位首选 ip-api");
 assert(second.apparent === 10.1 && second.humidity === 66 && second.windSpeed === 18.4, "Open-Meteo 的体感/湿度/风速");
+assert(second.hourly.length === 3 && second.hourly[1].code === 61 && second.hourly[1].pop === 8, "Open-Meteo 逐小时带天气码与降水概率");
 
 // 渠道收敛：空数组回落全集，未知值被丢弃
 res = await request("POST", "/plugins/weather-effects/config", { locateChannels: [], weatherChannels: ["bogus"] });
@@ -247,6 +263,11 @@ assert(res.body.config.coords.source === "region", "坐标来源标记为行政�
 res = await request("GET", "/plugins/weather-effects/current?force=1");
 assert(res.body.weather.source === "uapi", "行政区定位后仍走 UAPI");
 assert(hits.uapiAdcodes[hits.uapiAdcodes.length - 1] === "310117", "UAPI 按 adcode 精确查询");
+
+res = await request("POST", "/plugins/weather-effects/config", { offWorkTime: "19:30" });
+assert(res.body.config.offWorkTime === "19:30", "下班时间可配置");
+res = await request("POST", "/plugins/weather-effects/config", { offWorkTime: "25:00" });
+assert(res.body.config.offWorkTime === "18:00", "非法下班时间回落到 18:00");
 
 res = await request("POST", "/plugins/weather-effects/locate/region", { adcode: "bad" });
 assert(res.status === 400, "非法 adcode 被拒绝");
