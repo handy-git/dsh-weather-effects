@@ -7,12 +7,10 @@
 - 壁纸层渲染，不挡界面、不影响操作
 - 顶栏看天气，悬浮看位置，点击开关
 
-配合 `dsh-wallpaper-rotator`（壁纸轮换插件）效果最佳。需要 DSH 0.2.x。
-
 ## 安装
 
 ```sh
-dsh plugin --profile web add https://github.com/handy-git/dsh-weather-effects
+dsh plugin --profile web add dsh-weather-effects
 ```
 
 装完重启 `dsh web`，刷新页面。卸载：
@@ -82,17 +80,6 @@ dsh plugin --profile web remove dsh-weather-effects
 **耗电吗？** 30fps 上限、页面隐藏自动停帧、系统开启「减少动态效果」时只渲染静态画面。
 
 **天气数据从哪来？** [Open-Meteo](https://open-meteo.com/)，免费且无需 API Key。
-
-## 开发
-
-```sh
-node --check lib/index.js
-node --check lib/client.js
-node scripts/host-smoke.mjs
-node scripts/client-smoke.mjs
-```
-
-宿主半是 DSH 插件路由，客户端半是 Canvas 2D 特效层。
 
 ## 致谢
 
