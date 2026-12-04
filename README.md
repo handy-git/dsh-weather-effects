@@ -1,22 +1,21 @@
 # dsh-weather-effects
 
-按当前位置的实时天气，在 DSH 壁纸上叠加雨、雪、雾、雷暴等全屏特效。
+让 DSH 壁纸跟着天气变：外面下雨，壁纸上下雨；下雪，飘雪；打雷，闪电。
 
-配合 `dsh-wallpaper-rotator` 使用效果最佳：特效落在壁纸上方、界面内容下方。
+- 自动定位，默认每小时更新一次
+- 12 种天气特效，按天气码自动切换
+- 壁纸层渲染，不挡界面、不影响操作
+- 顶栏看天气，悬浮看位置，点击开关
+
+配合 `dsh-wallpaper-rotator`（壁纸轮换插件）效果最佳。需要 DSH 0.2.x。
 
 ## 安装
 
-需要 DSH 0.2.x、Node `^22.19.0 || >=24`。
-
 ```sh
-git clone https://github.com/handy-git/dsh-weather-effects.git
-cd dsh-weather-effects
-dsh plugin --profile web add ./
+dsh plugin --profile web add https://github.com/handy-git/dsh-weather-effects
 ```
 
-装完重启 `dsh web`，刷新页面。
-
-卸载：
+装完重启 `dsh web`，刷新页面。卸载：
 
 ```sh
 dsh plugin --profile web remove dsh-weather-effects
