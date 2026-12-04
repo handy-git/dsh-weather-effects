@@ -1,4 +1,4 @@
-# dsh-weather-effects
+# <img src="assets/icon.png" width="28" alt=""> dsh-weather-effects
 
 让 DSH 壁纸跟着天气变：外面下雨，壁纸上下雨；下雪，飘雪；打雷，闪电。
 
@@ -44,6 +44,16 @@ dsh plugin --profile web remove dsh-weather-effects
 | 定位 | ipwho.is / ipinfo.io | 备用 |
 
 前一个渠道失败会自动换下一个；全部失败时先显示上一次的缓存数据，并在设置页提示原因。
+
+## 截图
+
+<table>
+<tr>
+<td align="center" valign="top"><img src="assets/screenshots/settings.jpg" width="260" alt="设置页"><br><sub>设置页</sub></td>
+<td align="center" valign="top"><img src="assets/screenshots/rain.jpg" width="260" alt="雨天"><br><sub>雨天</sub></td>
+<td align="center" valign="top"><img src="assets/screenshots/snow.jpg" width="260" alt="雪天"><br><sub>雪天</sub></td>
+</tr>
+</table>
 
 ## 效果
 
