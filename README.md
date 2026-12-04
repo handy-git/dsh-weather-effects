@@ -32,21 +32,30 @@ dsh plugin --profile web remove dsh-weather-effects
 - **鼠标悬浮**：看当前定位；
 - **点击**：开关特效（开启为实心图标，关闭带一条斜杠）。
 
-## 天气与特效
+## 效果
 
-| 天气 | 特效 |
-| --- | --- |
-| 晴 / 晴夜 | 阳光 / 星空 |
-| 少云、阴 | 云层 |
-| 雾 | 雾 |
-| 毛毛雨 | 细雨 |
-| 雨、强降雨 | 雨、暴雨 |
-| 冻雨 | 雨夹雪 |
-| 雪、暴雪 | 雪、暴雪 |
-| 雷暴 | 闪电 |
-| 冰雹 | 冰雹 |
+<table>
+<tr>
+<td align="center"><img src="assets/weather/sunny.jpg" width="200" alt="晴天"><br><sub>晴天</sub></td>
+<td align="center"><img src="assets/weather/clear-night.jpg" width="200" alt="晴夜"><br><sub>晴夜</sub></td>
+<td align="center"><img src="assets/weather/cloudy.jpg" width="200" alt="多云"><br><sub>多云</sub></td>
+<td align="center"><img src="assets/weather/fog.jpg" width="200" alt="雾"><br><sub>雾</sub></td>
+</tr>
+<tr>
+<td align="center"><img src="assets/weather/drizzle.jpg" width="200" alt="毛毛雨"><br><sub>毛毛雨</sub></td>
+<td align="center"><img src="assets/weather/rain.jpg" width="200" alt="雨"><br><sub>雨</sub></td>
+<td align="center"><img src="assets/weather/shower.jpg" width="200" alt="阵雨"><br><sub>阵雨</sub></td>
+<td align="center"><img src="assets/weather/sleet.jpg" width="200" alt="雨夹雪"><br><sub>雨夹雪</sub></td>
+</tr>
+<tr>
+<td align="center"><img src="assets/weather/snow.jpg" width="200" alt="雪"><br><sub>雪</sub></td>
+<td align="center"><img src="assets/weather/blizzard.jpg" width="200" alt="暴雪"><br><sub>暴雪</sub></td>
+<td align="center"><img src="assets/weather/thunder.jpg" width="200" alt="雷暴"><br><sub>雷暴</sub></td>
+<td align="center"><img src="assets/weather/hail.jpg" width="200" alt="冰雹"><br><sub>冰雹</sub></td>
+</tr>
+</table>
 
-默认跟随天气自动切换。设置里的「预设」可手动锁定任意特效；「调试模式」开启后，顶栏会出现下拉框实时预览。
+默认按天气码自动切换，共 12 种。晴天与晴夜、雨与阵雨、雪与暴雪会按天气强度区分。
 
 ## 设置项
 
@@ -83,3 +92,9 @@ node scripts/client-smoke.mjs
 ```
 
 宿主半是 DSH 插件路由，客户端半是 Canvas 2D 特效层；详情见 `docs/DESIGN.md`。
+
+## 致谢
+
+- [dsh-glass-weather](https://github.com/w-j-y-wjy/dsh-glass-weather)
+- [dsh-theme-shelter](https://github.com/ifer47/dsh-theme-shelter)
+- [dsh-wallpaper-rotator](https://github.com/liceses/dsh-wallpaper-rotator)
