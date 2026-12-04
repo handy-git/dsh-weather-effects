@@ -11,7 +11,7 @@ process.env.DSH_HOME = join(ROOT.pathname, ".tmp", "home");
 
 /** 上游故障开关，用来验证渠道回退。 */
 const flags = { uapiFail: false, openmeteoFail: false, uapiDelay: 0 };
-const hits = { uapi: 0, ipapi: 0, ipwho: 0, ipinfo: 0, openmeteo: 0 };
+const hits = { uapi: 0, uapiCities: [], uapiAdcodes: [], ipapi: 0, ipwho: 0, ipinfo: 0, openmeteo: 0 };
 
 const UAPI_PAYLOAD = {
   province: "上海市",
@@ -35,8 +35,25 @@ const UAPI_PAYLOAD = {
 globalThis.fetch = async (url) => {
   const u = String(url);
   const target = new URL(u);
+  if (u.includes("uapis.cn/api/v1/misc/district")) {
+    const adcode = target.searchParams.get("adcode");
+    return json({
+      total: 1,
+      results: [{
+        name: "松江区",
+        level: "district",
+        province: "上海市",
+        city: "上海城区",
+        district: "松江区",
+        adcode,
+        center: { lat: 31.03257, lng: 121.227676 }
+      }]
+    });
+  }
   if (u.includes("uapis.cn")) {
     hits.uapi += 1;
+    hits.uapiCities.push(target.searchParams.get("city"));
+    hits.uapiAdcodes.push(target.searchParams.get("adcode"));
     if (flags.uapiDelay > 0) await new Promise((resolve) => setTimeout(resolve, flags.uapiDelay));
     if (flags.uapiFail) return { ok: false, status: 500, async json() { return {}; } };
     return json(UAPI_PAYLOAD);
@@ -140,6 +157,7 @@ assert(first.apparent === 19 && first.humidity === 68, "体感与湿度");
 assert(first.windSpeed === 24.5, "风级换算为 km/h");
 assert(first.visibility === 6900, "能见度 km 换算为 m");
 assert(hits.ipapi === 0, "UAPI 命中时不需要 IP 定位");
+assert(hits.uapiCities[0] === null, "未选城市时不传 city，交给 UAPI 按 IP 定位到区");
 
 res = await request("GET", "/plugins/weather-effects/current?force=1");
 assert(hits.uapi === 2 && res.body.weather.source === "uapi", "force 跳过缓存重新取数");
@@ -169,9 +187,6 @@ res = await request("GET", "/plugins/weather-effects/current?force=1");
 assert(hits.ipwho === 1 && res.body.weather.place === "广州", "关闭 ip-api 后走 ipwho.is");
 assert(res.body.weather.lat === 23.13, "ipwho 坐标生效");
 
-// 城市搜索仍走 Open-Meteo Geocoding
-res = await request("GET", "/plugins/weather-effects/geocode?q=" + encodeURIComponent("杭州"));
-assert(res.body.results.length === 1 && res.body.results[0].label === "杭州 · 浙江省 · 中国", "城市搜索");
 res = await request("POST", "/plugins/weather-effects/config", { city: "杭州", refreshMinutes: 1, opacity: 5, intensity: 9, manualEffect: "bogus" });
 assert(res.body.config.refreshMinutes === 5 && res.body.config.opacity === 1 && res.body.config.intensity === 2, "配置越界收敛");
 assert(res.body.config.manualEffect === "auto", "非法预设回退 auto");
@@ -184,6 +199,7 @@ res = await request("POST", "/plugins/weather-effects/config", { weatherChannels
 assert(JSON.stringify(res.body.config.weatherChannels) === JSON.stringify(["uapi", "openmeteo"]), "重新开启 UAPI");
 res = await request("GET", "/plugins/weather-effects/current?force=1");
 assert(res.status === 200 && res.body.weather.source === "openmeteo", "UAPI 失败后回落到 Open-Meteo");
+assert(hits.uapiCities[hits.uapiCities.length - 1] === "杭州", "手动选城市后按城市名查 UAPI");
 
 // 全部渠道故障：返回旧缓存并说明原因
 flags.openmeteoFail = true;
@@ -214,5 +230,25 @@ assert(res.status === 404, "未知接口 404");
 
 res = await request("POST", "/plugins/weather-effects/config", { coords: { lat: 999, lon: 0 } });
 assert(res.body.config.coords === null, "非法坐标被丢弃");
+
+// 省市区三级数据、IP 自动定位、按行政区选择
+res = await request("GET", "/plugins/weather-effects/regions");
+assert(res.status === 200 && res.body.regions.length === 31, "省市区数据包含 31 个省级行政区");
+assert(res.body.regions[0].children.length > 0 && res.body.regions[0].children[0].children.length > 0, "省市区三级结构");
+
+res = await request("POST", "/plugins/weather-effects/locate/ip", {});
+assert(res.status === 200 && res.body.config.coords.source === "ip", "按 IP 自动定位");
+
+res = await request("POST", "/plugins/weather-effects/locate/region", { adcode: "310117", label: "上海市 · 上海城区 · 松江区" });
+assert(res.status === 200 && res.body.config.coords.adcode === "310117", "手动选择省市区记录 adcode");
+assert(Math.abs(res.body.config.coords.lat - 31.03257) < 1e-6, "按行政区中心点解析坐标");
+assert(res.body.config.coords.source === "region", "坐标来源标记为行政区");
+
+res = await request("GET", "/plugins/weather-effects/current?force=1");
+assert(res.body.weather.source === "uapi", "行政区定位后仍走 UAPI");
+assert(hits.uapiAdcodes[hits.uapiAdcodes.length - 1] === "310117", "UAPI 按 adcode 精确查询");
+
+res = await request("POST", "/plugins/weather-effects/locate/region", { adcode: "bad" });
+assert(res.status === 400, "非法 adcode 被拒绝");
 
 console.log("\n宿主半冒烟测试全部通过");

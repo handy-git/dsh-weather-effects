@@ -17,7 +17,7 @@ function makeContext2d() {
 const ctx2d = makeContext2d();
 
 let configStub = {
-  version: 1, enabled: true, city: "", coords: { lat: 30.29, lon: 120.16, label: "杭州" },
+  version: 1, enabled: true, city: "", coords: { lat: 30.29, lon: 120.16, label: "杭州市", source: "city" },
   refreshMinutes: 60, layer: "wallpaper", opacity: 0.9, intensity: 1,
   manualEffect: "auto", weatherChannels: ["uapi", "openmeteo"],
   locateChannels: ["ipapi", "ipwho", "ipinfo"],
@@ -64,8 +64,50 @@ const documentStub = {
 };
 
 const fetchCalls = [];
+const locateRegionCalls = [];
+let weatherStub = {
+  code: 61, isDay: true, temperature: 12.3, apparent: 10.1, humidity: 66,
+  precipitation: 0.2, rain: 0.2, showers: 0, snow: 0, cloud: 88, pressure: 1012,
+  windSpeed: 18.4, windGust: 32.5, windDirection: 210, visibility: 9000,
+  place: "杭州 · 浙江省 · 中国", lat: 30.29, lon: 120.16, source: "uapi"
+};
+const regionsStub = [
+  {
+    name: "浙江省", code: "330000",
+    children: [{
+      name: "杭州市", code: "330100",
+      children: [{ name: "西湖区", code: "330106" }, { name: "滨江区", code: "330108" }]
+    }]
+  },
+  {
+    name: "上海市", code: "310000",
+    children: [{
+      name: "市辖区", code: "310100",
+      children: [{ name: "松江区", code: "310117" }]
+    }]
+  }
+];
+
 globalThis.fetch = async (url, init) => {
   fetchCalls.push(String(url));
+  if (String(url).includes("/weather-effects/regions")) {
+    return jsonResponse({ ok: true, regions: regionsStub });
+  }
+  if (String(url).includes("/weather-effects/locate/region")) {
+    const body = JSON.parse((init && init.body) || "{}");
+    locateRegionCalls.push(body);
+    configStub = Object.assign({}, configStub, {
+      coords: { lat: 30.26, lon: 120.13, label: body.label, source: "region", adcode: body.adcode }
+    });
+    weatherStub = Object.assign({}, weatherStub, { place: body.label });
+    return jsonResponse({ ok: true, config: configStub });
+  }
+  if (String(url).includes("/weather-effects/locate/ip")) {
+    configStub = Object.assign({}, configStub, {
+      coords: { lat: 31.22, lon: 121.46, label: "上海市 · 上海城区 · 松江区", source: "ip" }
+    });
+    return jsonResponse({ ok: true, config: configStub });
+  }
   if (String(url).includes("/weather-effects/config")) {
     if (init && init.method === "POST") {
       const patch = JSON.parse(init.body || "{}");
@@ -74,16 +116,7 @@ globalThis.fetch = async (url, init) => {
     return jsonResponse({ ok: true, config: configStub });
   }
   if (String(url).includes("/weather-effects/current")) {
-    return jsonResponse({
-      ok: true,
-      stale: false,
-      weather: {
-        code: 61, isDay: true, temperature: 12.3, apparent: 10.1, humidity: 66,
-        precipitation: 0.2, rain: 0.2, showers: 0, snow: 0, cloud: 88, pressure: 1012,
-        windSpeed: 18.4, windGust: 32.5, windDirection: 210, visibility: 9000,
-        place: "杭州", lat: 30.29, lon: 120.16, source: "uapi", fetchedAt: Date.now()
-      }
-    });
+    return jsonResponse({ ok: true, stale: false, weather: Object.assign({}, weatherStub, { fetchedAt: Date.now() }) });
   }
   return jsonResponse({ ok: false, error: { message: "unexpected " + url } }, 500);
 };
@@ -117,12 +150,54 @@ globalThis.__ModuleLoader__ = moduleLoader;
 globalThis.window = windowStub;
 globalThis.document = documentStub;
 
+// 轻量 hooks 实现：同一组件多次渲染时保留 state，effect 只执行一次。
+const hookState = new Map();
+const effectRan = new Set();
+const effectDisposers = [];
+let renderKey = "";
+let hookIndex = 0;
+let anonSeq = 0;
+
+function withHooks(key, render) {
+  const savedKey = renderKey;
+  const savedIndex = hookIndex;
+  renderKey = key;
+  hookIndex = 0;
+  try {
+    return render();
+  } finally {
+    renderKey = savedKey;
+    hookIndex = savedIndex;
+  }
+}
+
+function componentKey(type) {
+  if (type.__smokeId === undefined) {
+    anonSeq += 1;
+    Object.defineProperty(type, "__smokeId", { value: (type.name || "anon") + "#" + anonSeq });
+  }
+  return type.__smokeId;
+}
+
 const ReactStub = {
   createElement(type, props, ...children) {
     return { type, props: Object.assign({}, props, { children }) };
   },
-  useState(value) { return [value, () => {}]; },
-  useEffect() {}
+  useState(value) {
+    const key = renderKey + "/" + (hookIndex++);
+    if (!hookState.has(key)) hookState.set(key, typeof value === "function" ? value() : value);
+    const set = (next) => {
+      hookState.set(key, typeof next === "function" ? next(hookState.get(key)) : next);
+    };
+    return [hookState.get(key), set];
+  },
+  useEffect(effect) {
+    const key = renderKey + "/" + (hookIndex++);
+    if (effectRan.has(key)) return;
+    effectRan.add(key);
+    const dispose = effect();
+    if (typeof dispose === "function") effectDisposers.push(dispose);
+  }
 };
 
 await import("../lib/client.js");
@@ -174,7 +249,9 @@ assert(fetchCalls.some((url) => url.includes("/current")), "已拉取天气");
 function deepRender(node) {
   if (Array.isArray(node)) return node.map(deepRender);
   if (node === null || node === undefined || typeof node !== "object") return node;
-  if (typeof node.type === "function") return deepRender(node.type(node.props));
+  if (typeof node.type === "function") {
+    return deepRender(withHooks(componentKey(node.type), () => node.type(node.props)));
+  }
   const props = Object.assign({}, node.props);
   const children = props.children;
   if (children) {
@@ -195,6 +272,74 @@ assert(JSON.stringify(settings.tree).includes("当前位置"), "设置页可渲�
 assert(JSON.stringify(settings.tree).includes("数据渠道"), "设置页含数据渠道卡片");
 assert(JSON.stringify(settings.tree).includes("UAPI 聚合") && JSON.stringify(settings.tree).includes("ip-api"), "渠道列表按顺序展示");
 assert(JSON.stringify(settings.tree).includes("来源 UAPI 聚合"), "天气卡片显示数据来源");
+const settingsText = JSON.stringify(settings.tree);
+for (const removed of ["不能全部关闭", "仅用于本地渲染", "未选择城市时按 IP 自动定位", "壁纸层在界面内容之下", "含省市区"]) {
+  assert(!settingsText.includes(removed), "已移除提示文案: " + removed);
+}
+assert(!settingsText.includes("dswf-channel-hint"), "渠道项不再带说明行");
+
+// 设置页排版：位置卡三按钮 + 天气卡只保留天气指标
+function findNodes(tree, predicate) {
+  const found = [];
+  const walk = (node) => {
+    if (Array.isArray(node)) { node.forEach(walk); return; }
+    if (!node || typeof node !== "object") return;
+    if (predicate(node)) found.push(node);
+    const children = node.props && node.props.children;
+    if (Array.isArray(children)) children.forEach(walk);
+  };
+  walk(tree);
+  return found;
+}
+
+const buttonLabels = findNodes(settings.tree, (node) => node.type === "button")
+  .map((node) => String(node.props.children));
+for (const label of ["使用我的位置", "自动获取位置", "手动输入位置"]) {
+  assert(buttonLabels.includes(label), "位置卡含按钮: " + label);
+}
+const placeTexts = findNodes(settings.tree, (node) => node.props && node.props.className === "dswf-place")
+  .map((node) => String(node.props.children));
+assert(placeTexts.includes("杭州 · 浙江省 · 中国"), "位置卡显示完整地点");
+assert(placeTexts.some((text) => text.includes("°") && !text.includes("杭州")), "天气卡只显示天气与温度");
+const metricsText = findNodes(settings.tree, (node) => node.props && node.props.className === "dswf-metrics")
+  .map((node) => String(node.props.children)).join(" ");
+assert(metricsText.includes("体感 10°") && metricsText.includes("湿度 66%") && metricsText.includes("风速 18 km/h"),
+  "天气卡展示体感、湿度与风速");
+
+// 手动输入位置 → 省市区三级联动
+function pickerSelects() {
+  const tree = renderComponent("settings.section").tree;
+  const picker = findNodes(tree, (node) => node.props && node.props.className === "dswf-picker")[0];
+  return picker ? findNodes(picker, (node) => node.type === "select") : [];
+}
+
+const manualButton = findNodes(settings.tree, (node) => node.type === "button" && String(node.props.children) === "手动输入位置")[0];
+manualButton.props.onClick();
+renderComponent("settings.section");
+await new Promise((resolve) => setTimeout(resolve, 20));
+let selects = pickerSelects();
+assert(selects.length === 3, "手动输入位置展开省市区三级联动");
+assert(selects[1].props.disabled === true && selects[2].props.disabled === true, "未选省份时城市与区县不可选");
+selects[0].props.onChange({ target: { value: "330000" } });
+selects = pickerSelects();
+assert(selects[1].props.disabled === false, "选择省份后城市可选");
+const cityOptions = findNodes(selects[1], (node) => node.type === "option").map((node) => String(node.props.children));
+assert(cityOptions.includes("杭州市"), "城市列表来自所选省份");
+selects[1].props.onChange({ target: { value: "330100" } });
+selects = pickerSelects();
+const areaOptions = findNodes(selects[2], (node) => node.type === "option").map((node) => String(node.props.children));
+assert(areaOptions.includes("西湖区"), "区县列表来自所选城市");
+selects[2].props.onChange({ target: { value: "330106" } });
+const confirmButton = findNodes(renderComponent("settings.section").tree,
+  (node) => node.type === "button" && String(node.props.children) === "确定")[0];
+assert(confirmButton && confirmButton.props.disabled === false, "选定区县后可确认");
+confirmButton.props.onClick();
+await new Promise((resolve) => setTimeout(resolve, 30));
+assert(locateRegionCalls.length === 1 && locateRegionCalls[0].adcode === "330106", "确认后按行政区定位");
+assert(locateRegionCalls[0].label === "浙江省 · 杭州市 · 西湖区", "区划标签按省市区拼接");
+const locatedTexts = findNodes(renderComponent("settings.section").tree,
+  (node) => node.props && node.props.className === "dswf-place").map((node) => String(node.props.children));
+assert(locatedTexts.includes("浙江省 · 杭州市 · 西湖区"), "定位后位置卡更新为新地点");
 
 const chip = renderComponent("conversation.session.header.actions");
 assert(chip.tree && chip.tree.type === "button", "顶栏为简洁按钮");
@@ -215,7 +360,7 @@ function collectChannels(tree) {
   const walk = (node) => {
     if (Array.isArray(node)) { node.forEach(walk); return; }
     if (!node || typeof node !== "object") return;
-    if (node.type === "label" && node.props && node.props.className === "dswf-channel") {
+    if (node.type === "label" && node.props && String(node.props.className).startsWith("dswf-channel")) {
       found.push(node.props.children[0]);
       return;
     }
@@ -234,6 +379,9 @@ assert(JSON.stringify(configStub.weatherChannels) === JSON.stringify(["uapi"]), 
 const before = fetchCalls.filter((url) => url.includes("/current")).length;
 const lastChannel = collectChannels(renderComponent("settings.section").tree);
 assert(lastChannel.length === 5, "五条渠道各有一个开关");
+assert(lastChannel[0].props.disabled === true, "仅剩一个渠道时置灰");
+assert(lastChannel[1].props.disabled === false, "未勾选渠道保持可勾选");
+assert(lastChannel[2].props.disabled === false, "定位渠道未受影响");
 lastChannel[0].props.onChange();
 await new Promise((resolve) => setTimeout(resolve, 500));
 assert(JSON.stringify(configStub.weatherChannels) === JSON.stringify(["uapi"]), "最后一个天气渠道不能关闭");
@@ -242,6 +390,7 @@ lastChannel[1].props.onChange();
 await new Promise((resolve) => setTimeout(resolve, 500));
 assert(JSON.stringify(configStub.weatherChannels) === JSON.stringify(["uapi", "openmeteo"]), "重新勾选后按内置顺序恢复");
 assert(fetchCalls.filter((url) => url.includes("/current")).length > before, "切换渠道后立即重新取数");
+assert(collectChannels(renderComponent("settings.section").tree).every((input) => input.props.disabled === false), "恢复多选后取消置灰");
 
 settingsProps.commit({ debug: true });
 const debugChip = renderComponent("conversation.session.header.actions");
