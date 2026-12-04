@@ -1,0 +1,8 @@
+# 本地临时文件
+.tmp/
+.idea/
+.DS_Store
+
+# 依赖与打包产物
+node_modules/
+*.tgz

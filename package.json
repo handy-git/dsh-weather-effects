@@ -1,0 +1,41 @@
+{
+  "name": "dsh-weather-effects",
+  "version": "0.1.0",
+  "description": "DSH 天气特效插件：按当前位置天气在壁纸上叠加雨、雪、雾、雷暴等 Canvas 粒子特效。宿主半代理 Open-Meteo 与地理编码，客户端半负责渲染、设置页与顶栏天气入口。",
+  "type": "module",
+  "main": "./lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [],
+      "immediately": true
+    }
+  },
+  "files": [
+    "lib",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "cordis",
+    "weather",
+    "weather-effects",
+    "wallpaper",
+    "open-meteo"
+  ],
+  "license": "MIT"
+}
