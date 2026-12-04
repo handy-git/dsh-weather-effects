@@ -268,7 +268,7 @@ function renderComponent(name) {
 }
 
 const settings = renderComponent("settings.section");
-assert(JSON.stringify(settings.tree).includes("当前位置"), "设置页可渲染且含城市区");
+assert(JSON.stringify(settings.tree).includes("天气特效"), "设置页含标题与城市区");
 assert(JSON.stringify(settings.tree).includes("数据渠道"), "设置页含数据渠道卡片");
 assert(JSON.stringify(settings.tree).includes("UAPI 聚合") && JSON.stringify(settings.tree).includes("ip-api"), "渠道列表按顺序展示");
 assert(JSON.stringify(settings.tree).includes("来源 UAPI 聚合"), "天气卡片显示数据来源");
@@ -300,7 +300,15 @@ for (const label of ["使用我的位置", "自动获取位置", "手动输入�
 const placeTexts = findNodes(settings.tree, (node) => node.props && node.props.className === "dswf-place")
   .map((node) => String(node.props.children));
 assert(placeTexts.includes("杭州 · 浙江省 · 中国"), "位置卡显示完整地点");
-assert(placeTexts.some((text) => text.includes("°") && !text.includes("杭州")), "天气卡只显示天气与温度");
+const nowLabels = findNodes(settings.tree, (node) => node.props && node.props.className === "dswf-now-label")
+  .map((node) => String(node.props.children));
+assert(nowLabels.length === 1 && nowLabels[0] !== "尚未获取天气", "天气块显示天气名称");
+const nowTemps = findNodes(settings.tree, (node) => node.props && node.props.className === "dswf-now-temp")
+  .map((node) => String(node.props.children));
+assert(nowTemps.includes("12°"), "天气块显示温度");
+assert(!settingsText.includes("dswf-badge"), "状态改用状态点");
+assert(settingsText.includes("壁纸层") && settingsText.includes("前景层"), "图层选项不再带括号解释");
+assert(settingsText.includes("恢复默认"), "页脚为恢复默认");
 const metricsText = findNodes(settings.tree, (node) => node.props && node.props.className === "dswf-metrics")
   .map((node) => String(node.props.children)).join(" ");
 assert(metricsText.includes("体感 10°") && metricsText.includes("湿度 66%") && metricsText.includes("风速 18 km/h"),
