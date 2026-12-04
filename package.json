@@ -2,6 +2,15 @@
   "name": "dsh-weather-effects",
   "version": "0.1.0",
   "description": "DSH 天气特效插件：按当前位置天气在壁纸上叠加雨、雪、雾、雷暴等 Canvas 粒子特效。宿主半代理 Open-Meteo 与地理编码，客户端半负责渲染、设置页与顶栏天气入口。",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/handy-git/dsh-weather-effects.git"
+  },
+  "homepage": "https://github.com/handy-git/dsh-weather-effects#readme",
+  "bugs": {
+    "url": "https://github.com/handy-git/dsh-weather-effects/issues"
+  },
+  "author": "handy",
   "type": "module",
   "main": "./lib/index.js",
   "exports": {
