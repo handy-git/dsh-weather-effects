@@ -91,7 +91,7 @@ node scripts/host-smoke.mjs
 node scripts/client-smoke.mjs
 ```
 
-宿主半是 DSH 插件路由，客户端半是 Canvas 2D 特效层；详情见 `docs/DESIGN.md`。
+宿主半是 DSH 插件路由，客户端半是 Canvas 2D 特效层。
 
 ## 致谢
 
