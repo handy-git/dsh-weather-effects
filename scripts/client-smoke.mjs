@@ -19,7 +19,9 @@ const ctx2d = makeContext2d();
 let configStub = {
   version: 1, enabled: true, city: "", coords: { lat: 30.29, lon: 120.16, label: "杭州" },
   refreshMinutes: 60, layer: "wallpaper", opacity: 0.9, intensity: 1,
-  manualEffect: "auto", extraWind: false, lightning: true, nightDim: true
+  manualEffect: "auto", weatherChannels: ["uapi", "openmeteo"],
+  locateChannels: ["ipapi", "ipwho", "ipinfo"],
+  extraWind: false, lightning: true, nightDim: true
 };
 
 function makeElement(tag) {
@@ -79,7 +81,7 @@ globalThis.fetch = async (url, init) => {
         code: 61, isDay: true, temperature: 12.3, apparent: 10.1, humidity: 66,
         precipitation: 0.2, rain: 0.2, showers: 0, snow: 0, cloud: 88, pressure: 1012,
         windSpeed: 18.4, windGust: 32.5, windDirection: 210, visibility: 9000,
-        place: "杭州", lat: 30.29, lon: 120.16, fetchedAt: Date.now()
+        place: "杭州", lat: 30.29, lon: 120.16, source: "uapi", fetchedAt: Date.now()
       }
     });
   }
@@ -170,6 +172,7 @@ assert(fetchCalls.some((url) => url.includes("/current")), "已拉取天气");
 
 // 渲染设置页与顶栏组件，覆盖组件函数体与提交路径
 function deepRender(node) {
+  if (Array.isArray(node)) return node.map(deepRender);
   if (node === null || node === undefined || typeof node !== "object") return node;
   if (typeof node.type === "function") return deepRender(node.type(node.props));
   const props = Object.assign({}, node.props);
@@ -189,9 +192,16 @@ function renderComponent(name) {
 
 const settings = renderComponent("settings.section");
 assert(JSON.stringify(settings.tree).includes("当前位置"), "设置页可渲染且含城市区");
+assert(JSON.stringify(settings.tree).includes("数据渠道"), "设置页含数据渠道卡片");
+assert(JSON.stringify(settings.tree).includes("UAPI 聚合") && JSON.stringify(settings.tree).includes("ip-api"), "渠道列表按顺序展示");
+assert(JSON.stringify(settings.tree).includes("来源 UAPI 聚合"), "天气卡片显示数据来源");
+
 const chip = renderComponent("conversation.session.header.actions");
 assert(chip.tree && chip.tree.type === "button", "顶栏为简洁按钮");
 assert(JSON.stringify(chip.tree).includes("当前位置："), "顶栏悬浮显示当前位置");
+assert(JSON.stringify(chip.tree).includes("体感 10°"), "悬浮显示体感");
+assert(JSON.stringify(chip.tree).includes("湿度 66%"), "悬浮显示湿度");
+assert(JSON.stringify(chip.tree).includes("风速 18 km/h"), "悬浮显示风速");
 chip.element.props.toggle();
 assert(root.style.opacity === "0", "点击顶栏关闭特效");
 const offChip = renderComponent("conversation.session.header.actions");
@@ -199,7 +209,40 @@ assert(JSON.stringify(offChip.tree).includes("is-off"), "关闭态使用带斜�
 offChip.element.props.toggle();
 assert(root.style.opacity === "0.9", "再次点击恢复特效");
 
+// 渠道开关：至少保留一个；勾选变化后立即重新取数
+function collectChannels(tree) {
+  const found = [];
+  const walk = (node) => {
+    if (Array.isArray(node)) { node.forEach(walk); return; }
+    if (!node || typeof node !== "object") return;
+    if (node.type === "label" && node.props && node.props.className === "dswf-channel") {
+      found.push(node.props.children[0]);
+      return;
+    }
+    const children = node.props && node.props.children;
+    if (Array.isArray(children)) children.forEach(walk);
+  };
+  walk(tree);
+  return found;
+}
+
 const settingsProps = settings.element.props;
+settingsProps.commit({ weatherChannels: ["uapi"] });
+await new Promise((resolve) => setTimeout(resolve, 500));
+assert(JSON.stringify(configStub.weatherChannels) === JSON.stringify(["uapi"]), "可关闭单个天气渠道");
+
+const before = fetchCalls.filter((url) => url.includes("/current")).length;
+const lastChannel = collectChannels(renderComponent("settings.section").tree);
+assert(lastChannel.length === 5, "五条渠道各有一个开关");
+lastChannel[0].props.onChange();
+await new Promise((resolve) => setTimeout(resolve, 500));
+assert(JSON.stringify(configStub.weatherChannels) === JSON.stringify(["uapi"]), "最后一个天气渠道不能关闭");
+
+lastChannel[1].props.onChange();
+await new Promise((resolve) => setTimeout(resolve, 500));
+assert(JSON.stringify(configStub.weatherChannels) === JSON.stringify(["uapi", "openmeteo"]), "重新勾选后按内置顺序恢复");
+assert(fetchCalls.filter((url) => url.includes("/current")).length > before, "切换渠道后立即重新取数");
+
 settingsProps.commit({ debug: true });
 const debugChip = renderComponent("conversation.session.header.actions");
 assert(JSON.stringify(debugChip.tree).includes("dswf-debug-select"), "调试模式显示预设下拉");
