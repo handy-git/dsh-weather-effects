@@ -9,7 +9,7 @@ function makeContext2d() {
   const gradient = { addColorStop() {} };
   return {
     setTransform() {}, clearRect() {}, fillRect() {}, beginPath() {}, moveTo() {},
-    lineTo() {}, arc() {}, fill() {}, stroke() {}, drawImage() {},
+    lineTo() {}, arc() {}, ellipse() {}, fill() {}, stroke() {}, drawImage() {},
     createRadialGradient() { return gradient; }
   };
 }
@@ -40,7 +40,8 @@ let configStub = {
   refreshMinutes: 60, layer: "wallpaper", opacity: 0.9, intensity: 1,
   manualEffect: "auto", weatherChannels: ["uapi", "openmeteo"],
   locateChannels: ["ipapi", "ipwho", "ipinfo"],
-  extraWind: false, lightning: true, nightDim: true, offWorkTime: offWorkSlot.time
+  extraWind: false, lightning: true, nightDim: true, rainClouds: true,
+  seasonal: true, offWorkTime: offWorkSlot.time
 };
 
 function makeElement(tag) {
@@ -262,7 +263,7 @@ assert(Boolean(root), "特效层已挂到 body");
 assert(root.style.opacity === "0.9", "不透明度生效");
 assert(root.dataset.layer === "wallpaper", "默认壁纸层");
 assert(root.dataset.scheme === "dark", "跟随深色主题");
-assert(root.children.length === 4, "mist/canvas/night/flash 四层");
+assert(root.children.length === 5, "mist/rainbow/canvas/night/flash 五层");
 assert(documentStub.head.children.some((node) => node.dataset.dshWeatherEffects), "样式已注入 head");
 assert(registrations["settings.section"] && registrations["settings.section"].id === "weather-effects", "设置页已注册");
 assert(registrations["conversation.session.header.actions"], "顶栏入口已注册");
@@ -461,6 +462,9 @@ function collectChannels(tree) {
 const settingsText2 = JSON.stringify(settings.tree);
 assert(settingsText2.includes("按天气调整"), "设置页含按天气调整");
 assert(settingsText2.includes("默认强度") && settingsText2.includes("默认不透明度"), "设置页区分默认参数");
+for (const label of ["季节彩蛋与彩虹"]) {
+  assert(settingsText2.includes(label), "设置页含开关: " + label);
+}
 assert(findNodes(settings.tree, (node) => node.type === "input" && node.props.type === "range").length === 4,
   "设置页有默认与按天气两组滑条");
 
@@ -488,6 +492,16 @@ assert(collectChannels(renderComponent("settings.section").tree).every((input) =
 settingsProps.commit({ debug: true });
 const debugChip = renderComponent("conversation.session.header.actions");
 assert(JSON.stringify(debugChip.tree).includes("dswf-debug-select"), "调试模式显示预设下拉");
+assert(JSON.stringify(debugChip.tree).includes("特效：无"), "调试模式显示特效下拉");
+assert(typeof debugChip.element.props.onDebugExtraChange === "function", "特效下拉有切换处理");
+
+// 特效下拉：彩虹可即时预览
+debugChip.element.props.onDebugExtraChange("rainbow");
+const rainbowLayer = root.children.find((node) => String(node.className).includes("dswf-rainbow"));
+assert(rainbowLayer && rainbowLayer.style.opacity === "1", "调试特效可预览彩虹");
+debugChip.element.props.onDebugExtraChange("auto");
+assert(rainbowLayer && rainbowLayer.style.opacity === "0", "恢复特效：无后隐藏彩虹");
+
 debugChip.element.props.onDebugChange("none");
 assert(root.style.opacity === "0", "调试切换预设即时预览");
 debugChip.element.props.onDebugChange("auto");
@@ -496,6 +510,15 @@ settingsProps.commit({ debug: false });
 settingsProps.commit({ layer: "front" });
 await new Promise((resolve) => setTimeout(resolve, 500));
 assert(root.dataset.layer === "front", "切换前景层即时生效");
+
+// 雨过天晴：显示彩虹层
+weatherStub = Object.assign({}, weatherStub, {
+  code: 0, precipitation: 0, rain: 0, showers: 0, snow: 0, isDay: true
+});
+await settingsProps.refresh(true);
+await new Promise((resolve) => setTimeout(resolve, 40));
+const rainbow = root.children.find((node) => String(node.className).includes("dswf-rainbow"));
+assert(rainbow && rainbow.style.opacity === "1", "雨过天晴显示彩虹");
 
 settingsProps.commit({ manualEffect: "none" });
 await new Promise((resolve) => setTimeout(resolve, 500));

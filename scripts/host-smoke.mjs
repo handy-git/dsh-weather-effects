@@ -99,7 +99,7 @@ globalThis.fetch = async (url) => {
         temperature_2m: [12.4, 11.2, 10.1],
         precipitation_probability: [0, 8, 12],
         weather_code: [3, 61, 61]
-      }
+      },
     });
   }
   return { ok: false, status: 404, async json() { return {}; } };
@@ -168,6 +168,7 @@ assert(first.code === 0 && first.temperature === 21 && first.isDay === true, "�
 assert(first.apparent === 19 && first.humidity === 68, "体感与湿度");
 assert(first.windSpeed === 24.5, "风级换算为 km/h");
 assert(first.visibility === 6900, "能见度 km 换算为 m");
+assert(first.windDirection === 135, "中文风向换算为角度");
 assert(hits.ipapi === 0, "UAPI 命中时不需要 IP 定位");
 assert(hits.uapiCities[0] === null, "未选城市时不传 city，交给 UAPI 按 IP 定位到区");
 assert(Array.isArray(first.hourly) && first.hourly.length === 3, "UAPI 逐小时预报被解析");
