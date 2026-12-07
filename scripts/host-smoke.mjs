@@ -264,6 +264,19 @@ res = await request("GET", "/plugins/weather-effects/current?force=1");
 assert(res.body.weather.source === "uapi", "行政区定位后仍走 UAPI");
 assert(hits.uapiAdcodes[hits.uapiAdcodes.length - 1] === "310117", "UAPI 按 adcode 精确查询");
 
+res = await request("POST", "/plugins/weather-effects/config", {
+  presetOptions: {
+    rain: { intensity: 1.4, opacity: 0.8 },
+    snow: { intensity: 9 },
+    bogus: { intensity: 1.5 },
+    fog: "bad"
+  }
+});
+assert(res.body.config.presetOptions.rain.intensity === 1.4 && res.body.config.presetOptions.rain.opacity === 0.8, "按天气覆盖参数持久化");
+assert(res.body.config.presetOptions.snow.intensity === 2, "覆盖强度被 clamp 到上限");
+assert(res.body.config.presetOptions.bogus === undefined, "未知预设键被丢弃");
+assert(res.body.config.presetOptions.fog === undefined, "非法覆盖结构被丢弃");
+
 res = await request("POST", "/plugins/weather-effects/config", { offWorkTime: "19:30" });
 assert(res.body.config.offWorkTime === "19:30", "下班时间可配置");
 res = await request("POST", "/plugins/weather-effects/config", { offWorkTime: "25:00" });

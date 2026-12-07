@@ -64,7 +64,8 @@ function makeElement(tag) {
     addEventListener() {},
     removeEventListener() {},
     getContext() { return ctx2d; },
-    getBoundingClientRect() { return { width: 1440, height: 900 }; },
+    getBoundingClientRect() { return { width: 1440, height: 900, top: 0, left: 0, right: 1440, bottom: 40 }; },
+    contains(other) { return other === node || node.children.includes(other); },
     animate() { return { finished: Promise.resolve() }; }
   };
   Object.defineProperty(node, "width", { value: 0, writable: true });
@@ -83,6 +84,7 @@ const documentStub = {
 };
 
 const fetchCalls = [];
+const configPosts = [];
 const locateRegionCalls = [];
 let weatherStub = {
   code: 61, isDay: true, temperature: 12.3, apparent: 10.1, humidity: 66,
@@ -131,6 +133,7 @@ globalThis.fetch = async (url, init) => {
   if (String(url).includes("/weather-effects/config")) {
     if (init && init.method === "POST") {
       const patch = JSON.parse(init.body || "{}");
+      configPosts.push(patch);
       configStub = Object.assign({}, configStub, patch);
     }
     return jsonResponse({ ok: true, config: configStub });
@@ -391,6 +394,53 @@ assert(JSON.stringify(offChip.tree).includes("is-off"), "关闭态使用带斜�
 offChip.element.props.toggle();
 assert(root.style.opacity === "0.9", "再次点击恢复特效");
 
+// 悬浮浮层：按当前天气调强度 / 不透明度
+function walkElement(node, fn) {
+  if (!node || typeof node !== "object") return;
+  fn(node);
+  const children = node.children || [];
+  children.forEach((child) => walkElement(child, fn));
+}
+
+function findNodes2(rootNode, predicate) {
+  const found = [];
+  walkElement(rootNode, (node) => { if (predicate(node)) found.push(node); });
+  return found;
+}
+
+function openTip() {
+  const chipNode = renderComponent("conversation.session.header.actions");
+  const anchor = makeElement("button");
+  chipNode.tree.props.onMouseEnter({ currentTarget: anchor });
+  return documentStub.body.children.find((node) => String(node.className).includes("dswf-tip")) || null;
+}
+
+let tip = openTip();
+assert(Boolean(tip) && String(tip.className).includes("is-interactive"), "悬浮层可交互");
+const tipRanges = findNodes2(tip, (node) => node.type === "range");
+assert(tipRanges.length === 2, "浮层提供强度与不透明度滑条");
+assert(tipRanges[0].value === "1" && tipRanges[1].value === "0.9", "浮层默认取全局参数");
+assert(String(tip.children[0].textContent).includes("当前位置"), "浮层保留位置信息");
+
+tipRanges[1].value = "0.5";
+tipRanges[1].oninput();
+assert(root.style.opacity === "0.5", "拖动不透明度即时预览");
+tipRanges[1].onchange();
+await new Promise((resolve) => setTimeout(resolve, 500));
+assert(configPosts.some((patch) => patch.presetOptions && patch.presetOptions.rain
+  && patch.presetOptions.rain.opacity === 0.5), "按当前天气（雨）落盘不透明度");
+
+tip = openTip();
+const tunedRanges = findNodes2(tip, (node) => node.type === "range");
+assert(tunedRanges[1].value === "0.5", "再次打开浮层显示已保存值");
+const resetButton = findNodes2(tip, (node) => node.type === "button")[0];
+assert(resetButton && resetButton.textContent === "恢复默认", "浮层提供恢复默认");
+resetButton.onclick({ preventDefault() {} });
+await new Promise((resolve) => setTimeout(resolve, 500));
+const lastPatch = configPosts[configPosts.length - 1];
+assert(!lastPatch.presetOptions || Object.keys(lastPatch.presetOptions).length === 0, "恢复默认清除该天气覆盖");
+assert(tunedRanges[1].value === "0.9", "恢复默认后滑条回到全局值");
+
 // 渠道开关：至少保留一个；勾选变化后立即重新取数
 function collectChannels(tree) {
   const found = [];
@@ -407,6 +457,12 @@ function collectChannels(tree) {
   walk(tree);
   return found;
 }
+
+const settingsText2 = JSON.stringify(settings.tree);
+assert(settingsText2.includes("按天气调整"), "设置页含按天气调整");
+assert(settingsText2.includes("默认强度") && settingsText2.includes("默认不透明度"), "设置页区分默认参数");
+assert(findNodes(settings.tree, (node) => node.type === "input" && node.props.type === "range").length === 4,
+  "设置页有默认与按天气两组滑条");
 
 const settingsProps = settings.element.props;
 settingsProps.commit({ weatherChannels: ["uapi"] });
