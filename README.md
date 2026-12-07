@@ -1,5 +1,7 @@
 # <img src="assets/icon.png" width="28" alt=""> dsh-weather-effects
 
+[![npm 下载量](https://img.shields.io/npm/dt/dsh-weather-effects?label=npm%20%E4%B8%8B%E8%BD%BD%E9%87%8F&color=cb3837)](https://www.npmjs.com/package/dsh-weather-effects)
+
 让 DSH 壁纸跟着天气变：外面下雨，壁纸上下雨；下雪，飘雪；打雷，闪电。
 
 - 自动定位，默认每小时更新一次
