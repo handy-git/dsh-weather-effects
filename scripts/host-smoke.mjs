@@ -110,12 +110,17 @@ function json(payload) {
 }
 
 let handler = null;
+/** 宿主准入结果：0 表示放行，401/403 表示拒绝。 */
+const trust = { reject: 0 };
 const ctx = {
   webServer: {
     register(descriptor) {
       handler = descriptor.handler;
       return () => { handler = null; };
     }
+  },
+  connection: {
+    requestRejection() { return trust.reject === 0 ? undefined : trust.reject; }
   },
   effect(fn) { fn(); }
 };
@@ -132,9 +137,15 @@ async function request(method, path, body) {
   const done = new Promise((resolve) => { finish = resolve; });
   const res = {
     status: 0,
+    statusCode: 0,
     headers: {},
     headersSent: false,
-    writeHead(status, headers) { this.status = status; this.headers = headers || {}; this.headersSent = true; },
+    writeHead(status, headers) {
+      this.status = status;
+      this.statusCode = status;
+      this.headers = headers || {};
+      this.headersSent = true;
+    },
     end(payload) { this.body = payload ? JSON.parse(payload) : null; finish(); }
   };
   await handler(req, res);
@@ -150,7 +161,16 @@ function assert(cond, label) {
 await rm(process.env.DSH_HOME, { recursive: true, force: true });
 await mkdir(process.env.DSH_HOME, { recursive: true });
 
-let res = await request("GET", "/plugins/weather-effects/config");
+// 宿主准入：未通过来源/凭据校验的请求直接回状态码，不进入路由
+let res;
+for (const status of [401, 403]) {
+  trust.reject = status;
+  res = await request("GET", "/plugins/weather-effects/config");
+  assert(res.statusCode === status && res.body === null, `未准入请求被 ${status} 拒绝且不返回数据`);
+}
+trust.reject = 0;
+
+res = await request("GET", "/plugins/weather-effects/config");
 assert(res.status === 200 && res.body.config.refreshMinutes === 60 && res.body.config.coords === null, "默认配置");
 assert(res.body.config.offWorkTime === "18:00", "下班时间默认 18:00");
 assert(
