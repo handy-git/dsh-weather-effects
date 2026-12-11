@@ -1,8 +1,27 @@
-# <img src="assets/icon.png" width="28" alt=""> dsh-weather-effects
+<div align="center">
 
-[![npm 下载量](https://img.shields.io/npm/dt/dsh-weather-effects?label=npm%20%E4%B8%8B%E8%BD%BD%E9%87%8F&color=cb3837)](https://www.npmjs.com/package/dsh-weather-effects)
+<a id="weather-effects"></a>
 
-让 DSH 壁纸跟着天气变：外面下雨，壁纸上下雨；下雪，飘雪；打雷，闪电。
+# <img src="assets/icon.png" width="30" alt=""> dsh-weather-effects
+
+[![GitHub Stars](https://img.shields.io/github/stars/handy-git/dsh-weather-effects?style=for-the-badge&logo=github&logoColor=white&label=GitHub%20Stars&color=f5c542&labelColor=0b1b4f)](https://github.com/handy-git/dsh-weather-effects/stargazers)
+[![npm Downloads](https://img.shields.io/npm/dt/dsh-weather-effects?style=for-the-badge&logo=npm&logoColor=white&label=npm%20Downloads&color=4ade80&labelColor=052e16)](https://www.npmjs.com/package/dsh-weather-effects)
+[![npm Version](https://img.shields.io/npm/v/dsh-weather-effects?style=for-the-badge&logo=npm&logoColor=white&label=Version&color=3657f5&labelColor=0b1b4f)](https://www.npmjs.com/package/dsh-weather-effects)
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-4d6bfe?style=flat&labelColor=0b1b4f)](https://github.com/handy-git/dsh-weather-effects/blob/main/LICENSE)
+[![Source version](https://img.shields.io/github/package-json/v/handy-git/dsh-weather-effects?label=source&color=3657f5&style=flat&labelColor=0b1b4f)](https://github.com/handy-git/dsh-weather-effects/blob/main/package.json)
+[![Node.js](https://img.shields.io/badge/Node.js-22%20%2F%2024%2B-238636?style=flat&labelColor=0b1b4f&logo=nodedotjs&logoColor=white)](https://github.com/handy-git/dsh-weather-effects/blob/main/package.json)
+[![DSH Plugin](https://img.shields.io/badge/DSH-plugin-4d6bfe?style=flat&labelColor=0b1b4f)](https://github.com/deepseek-ai/deepseek-harness)
+
+**让 DSH 壁纸跟着天气变：外面下雨，壁纸上下雨。**
+
+自动定位，按天气码切换 12 种天气特效：下雪飘雪，打雷闪电。渲染在壁纸层，不挡界面、不影响操作。
+
+<p align="center"><a href="#安装">安装</a> · <a href="#效果">看效果</a> · <a href="#设置项">设置项</a> · <a href="#常见问题">常见问题</a></p>
+
+</div>
+
+## 特点
 
 - 自动定位，默认每小时更新一次
 - 天气双渠道：UAPI 聚合优先，Open-Meteo 兜底
