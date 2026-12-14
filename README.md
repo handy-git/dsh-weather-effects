@@ -35,6 +35,8 @@
 dsh plugin --profile web add dsh-weather-effects
 ```
 
+兼容 DSH 0.2.x 与 0.3.x。
+
 装完重启 `dsh web`，刷新页面。卸载：
 
 ```sh

@@ -110,17 +110,14 @@ function json(payload) {
 }
 
 let handler = null;
-/** 宿主准入结果：0 表示放行，401/403 表示拒绝。 */
-const trust = { reject: 0 };
+let registered = null;
 const ctx = {
   webServer: {
     register(descriptor) {
+      registered = descriptor;
       handler = descriptor.handler;
       return () => { handler = null; };
     }
-  },
-  connection: {
-    requestRejection() { return trust.reject === 0 ? undefined : trust.reject; }
   },
   effect(fn) { fn(); }
 };
@@ -128,6 +125,7 @@ const ctx = {
 const mod = await import(join(ROOT.pathname, "lib/index.js"));
 mod.apply(ctx);
 if (!handler) throw new Error("route not registered");
+if (registered.auth !== "required") throw new Error("route must require authentication");
 
 async function request(method, path, body) {
   const req = Readable.from(body === undefined ? [] : [Buffer.from(JSON.stringify(body))]);
@@ -161,16 +159,7 @@ function assert(cond, label) {
 await rm(process.env.DSH_HOME, { recursive: true, force: true });
 await mkdir(process.env.DSH_HOME, { recursive: true });
 
-// 宿主准入：未通过来源/凭据校验的请求直接回状态码，不进入路由
-let res;
-for (const status of [401, 403]) {
-  trust.reject = status;
-  res = await request("GET", "/plugins/weather-effects/config");
-  assert(res.statusCode === status && res.body === null, `未准入请求被 ${status} 拒绝且不返回数据`);
-}
-trust.reject = 0;
-
-res = await request("GET", "/plugins/weather-effects/config");
+let res = await request("GET", "/plugins/weather-effects/config");
 assert(res.status === 200 && res.body.config.refreshMinutes === 60 && res.body.config.coords === null, "默认配置");
 assert(res.body.config.offWorkTime === "18:00", "下班时间默认 18:00");
 assert(
@@ -307,3 +296,33 @@ res = await request("POST", "/plugins/weather-effects/locate/region", { adcode: 
 assert(res.status === 400, "非法 adcode 被拒绝");
 
 console.log("\n宿主半冒烟测试全部通过");
+
+// 0.2.x 分支：connection.requestRejection 仍存在，路由不声明 auth，由插件手动准入。
+let legacyHandler = null;
+let legacyRegistered = null;
+const legacyTrust = { reject: 0 };
+const legacyCtx = {
+  webServer: {
+    register(descriptor) {
+      legacyRegistered = descriptor;
+      legacyHandler = descriptor.handler;
+      return () => {};
+    }
+  },
+  connection: {
+    requestRejection() { return legacyTrust.reject === 0 ? undefined : legacyTrust.reject; }
+  },
+  effect(fn) { fn(); }
+};
+mod.apply(legacyCtx);
+assert(legacyRegistered && legacyRegistered.auth === undefined, "0.2.x 路由不声明 auth");
+handler = legacyHandler;
+for (const status of [401, 403]) {
+  legacyTrust.reject = status;
+  res = await request("GET", "/plugins/weather-effects/config");
+  assert(res.statusCode === status && res.body === null, `0.2.x 未准入请求被 ${status} 拒绝`);
+}
+legacyTrust.reject = 0;
+res = await request("GET", "/plugins/weather-effects/config");
+assert(res.status === 200 && res.body && res.body.config && res.body.config.version === 1, "0.2.x 放行后配置正常");
+console.log("\n宿主导航双版本冒烟测试全部通过");
